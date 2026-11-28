@@ -258,6 +258,10 @@ html.wlock,html.wlock body{overflow:hidden}
 #gOv .dlg input{font-size:16px}
 #gOv .gcopy{display:block;width:100%;margin-top:10px;border-color:var(--line);color:var(--ink);background:transparent;font-size:13px}
 #gOv .ghint{margin:10px 0 0;font-size:12px;opacity:.7}
+
+/* không cắt dấu chữ (ạ, ọ, ậ, ờ...) ở tên khách: chỉ cắt theo chiều ngang, chiều dọc để dấu thò ra tự do */
+.ename,.fb .nm{overflow-x:clip;overflow-y:visible;text-overflow:ellipsis}
+.ename{font-size:5cqw}
 </style>
 </head>
 <body>
