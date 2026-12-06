@@ -547,7 +547,7 @@ render();
   $("rYes").onclick=function(){setSt("yes")};$("rNo").onclick=function(){setSt("no")};
   if(SHEET_URL){
     /* gửi xác nhận về Google Sheets (Apps Script); chỉ chạy khi trang được lưu ở web riêng */
-    var open2=function(){say("");ov.classList.add("on");var g=D.guest&&D.guest!=="Tên khách mời"?D.guest:"";if(!$("rName").value)$("rName").value=g;$("rSend").disabled=false;$("rSend").style.opacity=""};
+    var open2=function(){say("");ov.classList.add("on");var g=D.guestFull||(D.guest&&D.guest!=="Tên khách mời"?D.guest:"");if(!$("rName").value)$("rName").value=g;$("rSend").disabled=false;$("rSend").style.opacity=""};
     ($("bRsvp")||{}).onclick=open2;var b5=$("bRsvp2");if(b5)b5.onclick=open2;
     $("rClose").onclick=function(){ov.classList.remove("on")};
     ov.addEventListener("click",function(e){if(e.target===ov)ov.classList.remove("on")});
@@ -604,7 +604,7 @@ render();
   }
   async function openDlg(){
     say("");ov.classList.add("on");
-    var g=D.guest&&D.guest!=="Tên khách mời"?D.guest:"";if(!$("rName").value)$("rName").value=g;
+    var g=D.guestFull||(D.guest&&D.guest!=="Tên khách mời"?D.guest:"");if(!$("rName").value)$("rName").value=g;
     try{await ready;
       if(!db||!uid){say("Bạn cần đăng nhập Claude và được chủ thiệp mời để gửi xác nhận. Nếu chưa được, vui lòng báo trực tiếp cho gia đình.",true);return}
       var s=await db.collection("rsvps").doc(uid).get();
@@ -891,10 +891,31 @@ render();
   var DEF="Tên khách mời",KEYG=(typeof KEY!=="undefined"?KEY:"thiep-cuoi")+"-guest";
   var ov=$("gOv"),inp=$("gName"),msg=$("gMsg"),opener=null;
   function clean(v){return String(v||"").replace(/\s+/g," ").trim().slice(0,40)}
-  function cur(){return D.guest&&D.guest!==DEF?D.guest:""}
+  /* chỉ hiện cách xưng hô: "Gia đình anh Thành" -> "Gia đình anh" (tên riêng bỏ đi, kể cả khi viết nhiều người: "anh Thành và chị Hạnh" -> "anh và chị") */
+  var KIN={"anh":1,"chị":1,"em":1,"cô":1,"chú":1,"bác":1,"dì":1,"cậu":1,"mợ":1,"thím":1,"dượng":1,"ông":1,"bà":1,"cụ":1,"bạn":1,"thầy":1,"giáo":1,"vợ":1,"chồng":1,"bố":1,"mẹ":1};
+  var CON={"và":1,"&":1,"với":1,"cùng":1};
+  var CONT={"lớp":1,"nhóm":1,"đồng":1,"công":1,"phòng":1};
+  function title(v){
+    var tk=String(v||"").split(" "),out=[],anyKin=false,lastKin=false,inName=false,afterConn=false,i,t,raw,low,comma;
+    for(i=0;i<tk.length;i++){
+      t=tk[i];if(!t)continue;
+      raw=t.replace(/[,;.:]+$/,"");low=raw.toLowerCase();comma=/[,;]$/.test(t);
+      if(!raw)continue;
+      var nx="",j;for(j=i+1;j<tk.length;j++){if(tk[j]){nx=tk[j].replace(/[,;.:]+$/,"").toLowerCase();break}}
+      if(KIN[low]&&(!inName||afterConn||(nx&&!CON[nx]&&!KIN[nx]))){out.push(raw);anyKin=true;lastKin=true;inName=false;afterConn=false}
+      else if(CON[low]){out.push(raw);lastKin=false;inName=false;afterConn=true}
+      else if(inName){if(comma){inName=false;afterConn=true}}
+      else if(anyKin&&lastKin&&!CONT[low]){inName=true;lastKin=false;if(comma){inName=false;afterConn=true}}
+      else{out.push(raw);lastKin=false;afterConn=false}
+    }
+    while(out.length&&CON[out[out.length-1].toLowerCase()])out.pop();
+    var r=out.join(" ").trim();
+    return r||String(v||"").trim();
+  }
+  function cur(){return D.guestFull||""}
   function say(t,bad){msg.textContent=t;msg.style.color=bad?"#c0392b":"inherit"}
   function apply(v){
-    v=clean(v);D.guest=v||DEF;render();
+    v=clean(v);D.guestFull=v;D.guest=v?title(v):DEF;render();
     var g=$("wlGuest");if(g&&!v)g.textContent="Quý khách";
   }
   function open(){opener=document.activeElement;say("");inp.value=cur();ov.classList.add("on");setTimeout(function(){inp.focus();inp.select()},30)}
